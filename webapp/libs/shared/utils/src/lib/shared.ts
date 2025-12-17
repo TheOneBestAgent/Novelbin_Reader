@@ -19,6 +19,8 @@ const envSchema = z.object({
   JWT_SECRET: z.string().default('changeme'),
   TTS_QUEUE_NAME: z.string().default('reader-tts'),
   WORKER_CONCURRENCY: z.coerce.number().default(2),
+  CHAPTER_CACHE_TTL_MS: z.coerce.number().default(30 * 60 * 1000).optional(),
+  CHAPTER_FETCH_CONCURRENCY: z.coerce.number().default(1).optional(),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;
