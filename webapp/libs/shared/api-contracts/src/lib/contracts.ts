@@ -50,6 +50,15 @@ export interface BookDetail extends BookSummary {
   chaptersCount?: number | null;
 }
 
+export interface ChapterDetail extends ChapterSummary {
+  bookSlug: string;
+  contentHtml: string;
+  contentText: string;
+  estimatedReadingTime: number;
+  prevChapterId?: string | null;
+  nextChapterId?: string | null;
+}
+
 export interface NovelbinSearchRequest {
   query: string;
   limit?: number;

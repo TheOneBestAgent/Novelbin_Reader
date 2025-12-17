@@ -10,6 +10,7 @@ import { logger } from './logger';
 import Redis from 'ioredis';
 import { NovelbinService } from './services/novelbin.service';
 import { BookIngestionService } from './services/book-ingestion.service';
+import { ChapterIngestionService } from './services/chapter-ingestion.service';
 import { TtsQueue } from './services/tts-queue';
 import { authenticate, userRateLimit } from './middleware/auth.middleware';
 import { authRouter } from './routes/auth.router';
@@ -21,6 +22,7 @@ import { buildTtsRouter } from './routes/tts.router';
 const redis = new Redis(env.REDIS_URL);
 const novelbinService = new NovelbinService(env, { redis });
 const ingestionService = new BookIngestionService(env, { redis, novelbin: novelbinService });
+const chapterIngestionService = new ChapterIngestionService(env, { redis, novelbin: novelbinService });
 const queue = new TtsQueue(env);
 
 // Connect to MongoDB
@@ -54,7 +56,12 @@ app.use('/api/auth', authRouter);
 app.use('/api/health', buildHealthRouter(env));
 
 // Protected routes
-app.use('/api/books', authenticate, userRateLimit(), buildBooksRouter(novelbinService, ingestionService));
+app.use(
+  '/api/books',
+  authenticate,
+  userRateLimit(),
+  buildBooksRouter(novelbinService, ingestionService, chapterIngestionService)
+);
 app.use('/api/tts', authenticate, userRateLimit(), buildTtsRouter(queue));
 
 // Start server

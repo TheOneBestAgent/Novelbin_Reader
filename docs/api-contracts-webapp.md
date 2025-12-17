@@ -329,6 +329,19 @@ Get content of a specific chapter.
 }
 ```
 
+- **202 Accepted (ingestion pending):**
+```json
+{
+  "success": true,
+  "data": {
+    "chapterId": "chapter-1"
+  },
+  "meta": {
+    "ingestionStatus": "queued"
+  }
+}
+```
+
 ### POST /save
 Save book to user's personal library (requires authentication).
 
@@ -576,3 +589,33 @@ Catch-all for undefined routes.
 4. **Add database connection setup**
 5. **Complete integration tests**
 6. **Add API documentation with examples**
+### GET /:slug/chapters/:chapterId
+Fetch sanitized chapter content with retry/backoff metadata.
+
+**Response:**
+- **200 OK:**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "chapter-1",
+    "bookSlug": "hero-slug",
+    "title": "Chapter 1",
+    "contentHtml": "<p>content...</p>",
+    "contentText": "content ...",
+    "wordCount": 3200,
+    "estimatedReadingTime": 16,
+    "prevChapterId": "chapter-0",
+    "nextChapterId": "chapter-2"
+  },
+  "meta": {
+    "correlationId": "8f4f1d53-1efe-4f79-8cda-9aa3c448f0a1",
+    "ingestionStatus": "ready",
+    "isStale": false,
+    "cachedAt": "2025-12-15T20:32:08.291Z",
+    "expiresAt": "2025-12-15T21:02:08.291Z"
+  }
+}
+```
+
+- **202 Accepted:** same structure as chapters list when ingestion queued.

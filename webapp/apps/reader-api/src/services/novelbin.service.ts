@@ -138,6 +138,18 @@ export class NovelbinService {
     return this.parseChapters(data, params.slug);
   }
 
+  async fetchChapterContent(params: { slug: string; chapterId: string; correlationId: string }) {
+    const chapterPath = params.chapterId.startsWith('http')
+      ? params.chapterId
+      : `/novel-book/${params.slug}/${params.chapterId}`;
+    const { data } = await this.requestWithRetry<string>(
+      () => this.http.get(chapterPath),
+      params.correlationId,
+      'chapter-content'
+    );
+    return this.parseChapterContent(data, params.slug, params.chapterId);
+  }
+
   private async fetchAndCache(cacheKey: string, params: Required<Omit<SearchParams, 'limit'>> & { limit: number }) {
     const payload = await this.fetchPayload(params);
     const cacheEntry = await this.writeCache(cacheKey, payload);
@@ -370,6 +382,49 @@ export class NovelbinService {
       });
     });
     return chapters;
+  }
+
+  private parseChapterContent(html: string, slug: string, chapterId: string) {
+    const $ = load(html);
+    const title =
+      $('.chapter-title').first().text().trim() ||
+      $('.chr-title').first().text().trim() ||
+      `Chapter ${chapterId}`;
+    const contentHtml =
+      $('#chr-content').html() ??
+      $('.chapter-content').html() ??
+      $('.story-content').html() ??
+      '';
+    const contentText =
+      $('#chr-content').text() ||
+      $('.chapter-content').text() ||
+      $('.story-content').text() ||
+      '';
+    const prevHref =
+      $('.chr-nav-top a.prev').attr('href') ?? $('.chapter-nav a.prev').attr('href') ?? null;
+    const nextHref =
+      $('.chr-nav-top a.next').attr('href') ?? $('.chapter-nav a.next').attr('href') ?? null;
+    const releaseDate = $('.chapter-meta .time').text().trim();
+
+    return {
+      chapterId,
+      slug,
+      title,
+      contentHtml,
+      contentText,
+      prevChapterId: prevHref ? this.extractChapterFromHref(prevHref) : null,
+      nextChapterId: nextHref ? this.extractChapterFromHref(nextHref) : null,
+      releaseDate: releaseDate || null,
+    };
+  }
+
+  private extractChapterFromHref(href: string) {
+    try {
+      const url = new URL(href, this.config.NOVELBIN_BASE_URL);
+      return url.pathname.split('/').pop() ?? '';
+    } catch {
+      return '';
+    }
   }
 
   private async readCache(key: string): Promise<CacheEntry | null> {

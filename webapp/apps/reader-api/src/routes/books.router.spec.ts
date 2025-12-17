@@ -64,9 +64,25 @@ describe('books router', () => {
       })),
       enqueue: vi.fn(async () => undefined),
     };
+    const chapterService = {
+      findChapter: vi.fn(async () => ({
+        chapterId: 'chapter-1',
+        title: 'Chapter 1',
+        contentHtml: '<p>content</p>',
+        contentText: 'content',
+        wordCount: 7,
+        estimatedReadingTime: 1,
+        ingestionStatus: 'ready',
+        bookSlug: 'hero-slug',
+        prevChapterId: null,
+        nextChapterId: 'chapter-2',
+        ingestedAt: new Date(),
+      })),
+      enqueue: vi.fn(async () => undefined),
+    };
     const app = express();
-    app.use('/books', buildBooksRouter(service as any, ingestion as any));
-    return { app, service, ingestion };
+    app.use('/books', buildBooksRouter(service as any, ingestion as any, chapterService as any));
+    return { app, service, ingestion, chapterService };
   };
 
   it('validates the incoming query', async () => {
@@ -102,5 +118,13 @@ describe('books router', () => {
     const res = await request(app).get('/books/hero-slug/chapters');
     expect(res.status).toBe(200);
     expect(res.body.data.chapters).toHaveLength(1);
+  });
+
+  it('returns chapter content response', async () => {
+    const { app, chapterService } = buildApp();
+    const res = await request(app).get('/books/hero-slug/chapters/chapter-1');
+    expect(res.status).toBe(200);
+    expect(res.body.data.contentHtml).toContain('content');
+    expect(chapterService.findChapter).toHaveBeenCalledWith('chapter-1');
   });
 });

@@ -103,6 +103,18 @@ webapp/
 
 `NovelbinService` (`apps/reader-api/src/services/novelbin.service.ts`) now performs real HTTP scraping with Cheerio selectors, caches search payloads in Redis, and exposes helpers `fetchBookDetail` / `fetchChapters` that feed the ingestion pipeline. Book metadata + the first page of chapters are persisted via `BookIngestionModel` and refreshed through BullMQ (`BookIngestionService`). Re-scrapes respect SWR TTLs defined by `NOVELBIN_CACHE_TTL_MS` / `NOVELBIN_CACHE_SWR_MS`. Update `.env.*` with the correct `REDIS_URL` / NovelBin tuning when running locally.
 
+### Chapter Content Ingestion
+
+Story 1.3 introduces the chapter ingestion queue:
+
+- Model: `apps/reader-api/src/models/chapter-content.model.ts`
+- Queue/service: `apps/reader-api/src/services/chapter-ingestion.service.ts`
+- Routes: `GET /api/books/:slug/chapters/:chapterId`
+- Sanitization: server-side via `sanitize-html` (configure tags in the service)
+- Environment knobs: `CHAPTER_CACHE_TTL_MS` (default 30m) and `CHAPTER_FETCH_CONCURRENCY` (default 1) set in `.env.*`
+
+Chapter fetches reuse the same Redis + BullMQ infrastructure as book ingestion. Cache hits respond immediately while stale entries trigger background refreshes.
+
 ### Enqueueing TTS Jobs
 
 - API route: `POST /api/tts/jobs`

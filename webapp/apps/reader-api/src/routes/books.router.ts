@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { createErrorResponse, createSuccessResponse, type BookDetail, type ChapterSummary } from '@reader-suite/api-contracts';
+import { createErrorResponse, createSuccessResponse, type BookDetail, type ChapterSummary, type ChapterDetail } from '@reader-suite/api-contracts';
 import type { NovelbinService } from '../services/novelbin.service';
 import type { BookIngestionService } from '../services/book-ingestion.service';
+import type { ChapterIngestionService } from '../services/chapter-ingestion.service';
 import { logger } from '../logger';
 
 const searchSchema = z.object({
@@ -25,7 +26,19 @@ const slugSchema = z.object({
     .regex(/^[a-z0-9-]+$/i, 'Slug may only contain alphanumeric characters and hyphens'),
 });
 
-export const buildBooksRouter = (service: NovelbinService, ingestion: BookIngestionService) => {
+const chapterSchema = slugSchema.extend({
+  chapterId: z
+    .string()
+    .trim()
+    .min(2, 'Chapter id must be at least 2 characters')
+    .max(128, 'Chapter id cannot exceed 128 characters'),
+});
+
+export const buildBooksRouter = (
+  service: NovelbinService,
+  ingestion: BookIngestionService,
+  chapterIngestion: ChapterIngestionService
+) => {
   const router = Router();
 
   router.get('/search', async (req, res) => {
@@ -203,6 +216,70 @@ export const buildBooksRouter = (service: NovelbinService, ingestion: BookIngest
     }
   });
 
+  router.get('/:slug/chapters/:chapterId', async (req, res) => {
+    const correlationId = (req.headers['x-request-id'] as string) ?? randomUUID();
+    const parsed = chapterSchema.safeParse({ slug: req.params.slug, chapterId: req.params.chapterId });
+
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json(
+          createErrorResponse('INVALID_CHAPTER_REQUEST', 'Chapter parameters are invalid', {
+            correlationId,
+            issues: parsed.error.flatten(),
+          })
+        );
+      return;
+    }
+
+    const { slug, chapterId } = parsed.data;
+    try {
+      let chapterDoc = await chapterIngestion.findChapter(chapterId);
+      const isStale = chapterDoc?.expiresAt ? new Date(chapterDoc.expiresAt).getTime() < Date.now() : true;
+
+      if (!chapterDoc || isStale) {
+        chapterIngestion.enqueue(slug, chapterId, correlationId).catch((error) => {
+          logger.error('Failed to enqueue chapter ingestion job', { slug, chapterId, correlationId, error });
+        });
+      }
+
+      if (!chapterDoc) {
+        res
+          .status(202)
+          .json(
+            createSuccessResponse(
+              { chapterId },
+              {
+                correlationId,
+                ingestionStatus: 'queued',
+              }
+            )
+          );
+        return;
+      }
+
+      const payload = mapChapterDetail(chapterDoc);
+      res.json(
+        createSuccessResponse(payload, {
+          correlationId,
+          ingestionStatus: chapterDoc.ingestionStatus,
+          isStale,
+          cachedAt: chapterDoc.ingestedAt ?? chapterDoc.updatedAt,
+          expiresAt: chapterDoc.expiresAt,
+        })
+      );
+    } catch (error) {
+      logger.error('Failed to load chapter content', { slug, chapterId, correlationId, error });
+      res
+        .status(502)
+        .json(
+          createErrorResponse('CHAPTER_CONTENT_FAILED', 'Unable to load chapter content right now', {
+            correlationId,
+          })
+        );
+    }
+  });
+
   return router;
 };
 
@@ -246,4 +323,19 @@ const mapChapter = (chapter: any): ChapterSummary => ({
   wordCount: chapter.wordCount ?? 0,
   releasedAt: chapter.releasedAt ? new Date(chapter.releasedAt).toISOString() : new Date().toISOString(),
   url: chapter.url,
+});
+
+const mapChapterDetail = (doc: any): ChapterDetail => ({
+  id: doc.chapterId,
+  order: doc.order ?? 0,
+  title: doc.title,
+  wordCount: doc.wordCount ?? 0,
+  releasedAt: doc.releaseDate ? new Date(doc.releaseDate).toISOString() : new Date().toISOString(),
+  url: doc.url ?? '',
+  bookSlug: doc.bookSlug,
+  contentHtml: doc.contentHtml,
+  contentText: doc.contentText,
+  estimatedReadingTime: doc.estimatedReadingTime,
+  prevChapterId: doc.prevChapterId ?? null,
+  nextChapterId: doc.nextChapterId ?? null,
 });

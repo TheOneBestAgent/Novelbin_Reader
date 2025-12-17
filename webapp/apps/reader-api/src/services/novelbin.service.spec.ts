@@ -72,6 +72,16 @@ const DETAIL_HTML = `
 </div>
 `;
 
+const CHAPTER_HTML = `
+<div class="chapter-title">Chapter 1 - Awakening</div>
+<div id="chr-content"><p>Hero wakes up in a new world.</p></div>
+<div class="chr-nav-top">
+  <a class="prev" href="/novel-book/hero-slug/chapter-0">Prev</a>
+  <a class="next" href="/novel-book/hero-slug/chapter-2">Next</a>
+</div>
+<div class="chapter-meta"><span class="time">2024-01-01</span></div>
+`;
+
 const buildHttpMock = (...responses: string[]) => {
   const queue = [...responses];
   return {
@@ -168,5 +178,22 @@ describe('NovelbinService', () => {
 
     expect(chapters.length).toBeGreaterThan(0);
     expect(chapters[0].title).toContain('Chapter');
+  });
+
+  it('fetches chapter content with prev/next metadata', async () => {
+    const redis = new MockRedis();
+    const http = buildHttpMock(CHAPTER_HTML);
+    const service = new NovelbinService(baseEnv, { http: http as any, redis: redis as any });
+
+    const chapter = await service.fetchChapterContent({
+      slug: 'hero-slug',
+      chapterId: 'chapter-1',
+      correlationId: 'cid-content',
+    });
+
+    expect(chapter.title).toContain('Chapter 1');
+    expect(chapter.contentHtml).toContain('<p>');
+    expect(chapter.prevChapterId).toBe('chapter-0');
+    expect(chapter.nextChapterId).toBe('chapter-2');
   });
 });
