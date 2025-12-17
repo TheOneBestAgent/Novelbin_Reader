@@ -1,5 +1,6 @@
 import { BookGrid, StatCard } from '@reader-suite/ui';
 import clsx from 'clsx';
+import { useEffect } from 'react';
 import { useSearchStore } from './search-store';
 import { useSearchBooks } from './use-search-books';
 import type { SearchMeta } from '../../../app/api';
@@ -27,7 +28,7 @@ export const LibrarySearch = () => {
   const query = useSearchStore((state) => state.query);
   const setQuery = useSearchStore((state) => state.setQuery);
   const trimmedQuery = query.trim();
-  const { data, error, isFetching } = useSearchBooks(query);
+  const { data, error, isFetching, refetch } = useSearchBooks(query);
 
   const books = data?.data.results ?? [];
   const searchMeta = (data?.meta ?? {}) as SearchMeta;
@@ -50,6 +51,7 @@ export const LibrarySearch = () => {
           <SearchError
             message={(error as Error).message}
             correlationId={(error as SearchErrorInfo).meta?.correlationId}
+            onRetry={() => refetch()}
           />
         )}
         {hasResults && <BookGrid books={books} />}
@@ -142,16 +144,40 @@ const SearchStatus = ({ isFetching, cacheStatus, fetchedAt, correlationId }: Sea
   </div>
 );
 
-const SearchError = ({ message, correlationId }: { message: string; correlationId?: string }) => (
-  <div
-    role="alert"
-    className="rounded-xl border border-rose-500/40 bg-rose-950/30 px-4 py-3 text-sm text-rose-200 shadow shadow-rose-900/40"
-  >
-    <p className="font-semibold">We could not reach NovelBin.</p>
-    <p>{message}</p>
-    {correlationId && <p className="text-xs text-rose-300">Reference: {correlationId}</p>}
-  </div>
-);
+const SearchError = ({
+  message,
+  correlationId,
+  onRetry,
+}: {
+  message: string;
+  correlationId?: string;
+  onRetry: () => void;
+}) => {
+  useEffect(() => {
+    if (correlationId) {
+      console.info('Search request failed', { correlationId, message });
+    }
+  }, [correlationId, message]);
+
+  return (
+    <div
+      role="alert"
+      aria-live="assertive"
+      className="rounded-xl border border-rose-500/40 bg-rose-950/30 px-4 py-3 text-sm text-rose-200 shadow shadow-rose-900/40"
+    >
+      <p className="font-semibold">We could not reach NovelBin.</p>
+      <p>{message}</p>
+      {correlationId && <p className="text-xs text-rose-300">Reference: {correlationId}</p>}
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-3 inline-flex items-center rounded-full border border-rose-400/60 px-4 py-1 text-xs font-semibold text-rose-100 transition hover:border-rose-300 hover:text-white"
+      >
+        Retry
+      </button>
+    </div>
+  );
+};
 
 const SearchEmptyState = ({ query, correlationId }: { query: string; correlationId?: string }) => (
   <div className="rounded-xl border border-dashed border-slate-700 bg-slate-900/40 px-6 py-12 text-center text-slate-400">

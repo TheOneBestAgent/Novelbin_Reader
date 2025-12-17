@@ -105,6 +105,16 @@ describe('books router', () => {
     );
   });
 
+  it('includes cache metadata in search responses', async () => {
+    const { app } = buildApp();
+    const res = await request(app).get('/books/search').query({ query: 'Hero', limit: 1 });
+
+    expect(res.body.meta.cacheStatus).toBe('hit');
+    expect(res.body.meta.cachedAt).toBeDefined();
+    expect(res.body.meta.cacheExpiresAt).toBeDefined();
+    expect(res.body.meta.revalidateAfter).toBeDefined();
+  });
+
   it('returns cached book detail when ingestion exists', async () => {
     const { app } = buildApp();
     const res = await request(app).get('/books/hero-slug');

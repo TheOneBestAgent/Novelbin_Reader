@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { mockBookSummary } from '@reader-suite/api-contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -52,5 +52,32 @@ describe('LibrarySearch feature', () => {
     mockedFetchBooks.mockRejectedValue(new Error('Network error'));
     renderWithClient();
     expect(await screen.findByRole('alert')).toHaveTextContent(/Network error/i);
+  });
+
+  it('allows retrying after API failure', async () => {
+    mockedFetchBooks
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockResolvedValueOnce({
+        data: {
+          query: 'novel',
+          page: 1,
+          pageSize: 1,
+          totalPages: 1,
+          totalResults: 1,
+          fetchedAt: new Date().toISOString(),
+          results: [mockBookSummary({ title: 'Retry Novel' })],
+        },
+        meta: { cacheStatus: 'miss' },
+      });
+
+    renderWithClient();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Network error/i);
+
+    const retryButton = screen.getByRole('button', { name: /retry/i });
+    fireEvent.click(retryButton);
+
+    expect(await screen.findByText('Retry Novel')).toBeInTheDocument();
+    expect(mockedFetchBooks).toHaveBeenCalledTimes(2);
   });
 });

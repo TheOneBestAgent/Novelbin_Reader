@@ -195,7 +195,12 @@ Search for books from NovelBin.
     "revalidateAfter": "2025-12-17T16:52:41.812Z"
   }
 }
-```
+
+The response `meta` block publishes cache-TTL data so the UI can display hit/miss/stale badges and drive retry flows:
+
+- `cacheStatus` reflects whether data was served from Redis (`hit`), is being refreshed (`stale`), or was fetched fresh (`miss`).
+- Timestamps (`cachedAt`, `cacheExpiresAt`, `revalidateAfter`) give precise expirations and upcoming background refresh times for SWR logic.
+- These metrics power observability hooks for `search_duration_ms`, `novelbin_retries`, and the retry CTA that logs the correlation ID before reissuing the query.
 
 - **400 Bad Request:**
 ```json

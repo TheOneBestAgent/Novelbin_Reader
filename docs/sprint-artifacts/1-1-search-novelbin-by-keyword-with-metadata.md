@@ -42,6 +42,12 @@ so that I can quickly evaluate books without scraping the site manually.
 - **Security Considerations:** Sanitize query input (strip HTML, limit length) before hitting NovelBin; log correlationId but never user tokens.
 - **Testing:** Minimum coverage: Jest/Vitest for service + API validation, Playwright for UI (happy path, empty, rate-limit). Use recorded HTML fixtures for deterministic unit tests (existing ones in `webapp/backend/src/services/__tests__`).
 
+### Pending Dev Work (TS cleanup)
+
+- Capture and enumerate the TypeScript/compiler errors that block `nx run reader-api:serve` (missing env vars, Redis typings, middleware exports). Update the story description so the team has a focused checklist of the namespaces/files that still require typing fixes.
+- Add subtasks for the diagnostic work: align `config/env` with the required env vars, ensure shared models/services expose the interfaces expected by the API routers, and adjust Redis client/queue imports so the compiler no longer reports mismatched signatures.
+- Once those fixes land, rerun `nx run reader-api:serve` plus the telemetry `autocannon` commands from `docs/telemetry/epic-1-performance.md` so the story can document the successful P95 measurements that meet the latency targets.
+
 ### Project Structure Notes
 
 - Backend additions under `webapp/backend/src/routes/books.routes.ts` and `webapp/backend/src/services/NovelBinService`. Cache config lives in shared config (e.g., `config/cache.ts`).
@@ -83,18 +89,40 @@ so that I can quickly evaluate books without scraping the site manually.
 
 ### File List
 
-- docs/sprint-artifacts/1-1-search-novelbin-by-keyword-with-metadata.md
 - docs/api-contracts-webapp.md
-- webapp/libs/shared/api-contracts/src/lib/contracts.ts
-- webapp/libs/shared/ui/src/lib/shared.tsx
-- webapp/apps/reader-api/src/services/novelbin.service.ts
+- docs/bmm-workflow-status.yaml
+- docs/implementation-readiness-report-2025-12-16.md (deleted)
+- docs/implementation-readiness-report-2025-12-17.md
+- docs/sprint-artifacts/1-0-initialize-project-from-nx-starter-template.md
+- docs/sprint-artifacts/1-1-search-novelbin-by-keyword-with-metadata.md
+- docs/sprint-artifacts/1-2-fetch-full-book-details-without-manual-scraping.md
+- docs/sprint-artifacts/1-3-chapter-retrieval-with-retry-logging.md
+- docs/sprint-artifacts/retrospectives/epic-1-retro-2025-12-17.md
+- docs/sprint-artifacts/sprint-status.yaml
+- docs/telemetry/epic-1-performance.md
+- webapp/apps/reader-api/src/middleware/auth.middleware.ts
+- webapp/apps/reader-api/src/models/book-ingestion.model.ts
+- webapp/apps/reader-api/src/models/chapter-content.model.ts
+- webapp/apps/reader-api/src/models/user.model.ts
+- webapp/apps/reader-api/src/routes/auth.router.ts
 - webapp/apps/reader-api/src/routes/books.router.ts
-- webapp/apps/reader-api/src/services/novelbin.service.spec.ts
 - webapp/apps/reader-api/src/routes/books.router.spec.ts
+- webapp/apps/reader-api/src/routes/tts.router.ts
+- webapp/apps/reader-api/src/services/auth.service.ts
+- webapp/apps/reader-api/src/services/book-ingestion.service.ts
+- webapp/apps/reader-api/src/services/chapter-ingestion.service.ts
+- webapp/apps/reader-api/src/services/novelbin.service.ts
+- webapp/apps/reader-api/src/services/novelbin.service.spec.ts
+- webapp/apps/reader-ui/postcss.config.js (deleted)
 - webapp/apps/reader-ui/src/app/api.ts
+- webapp/apps/reader-ui/src/app/dashboard.tsx
 - webapp/apps/reader-ui/src/features/library/search/search-feature.tsx
+- webapp/apps/reader-ui/src/features/library/search/search-feature.spec.tsx
 - webapp/apps/reader-ui/src/features/library/search/search-store.ts
 - webapp/apps/reader-ui/src/features/library/search/use-search-books.ts
-- webapp/apps/reader-ui/src/features/library/search/search-feature.spec.tsx
-- webapp/apps/reader-ui/src/app/dashboard.tsx
 - webapp/apps/reader-ui-e2e/src/tests/library-search.spec.ts
+- webapp/libs/shared/api-contracts/src/lib/contracts.ts
+- webapp/libs/shared/ui/src/lib/shared.tsx
+- webapp/libs/shared/utils/src/lib/shared.ts
+- webapp/package.json
+- webapp/package-lock.json
