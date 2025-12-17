@@ -42,9 +42,9 @@ story_location: {project-root}/docs/sprint-artifacts
 
 development_status:
   epic-1: in-progress
-  1-0-initialize-project-from-nx-starter-template: in-progress
+  1-0-initialize-project-from-nx-starter-template: done
   1-1-search-novelbin-by-keyword-with-metadata: done
-  1-2-fetch-full-book-details-without-manual-scraping: review
+  1-2-fetch-full-book-details-without-manual-scraping: done
   1-3-chapter-retrieval-with-retry-logging: review
   epic-1-retrospective: optional
 
