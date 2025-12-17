@@ -1,0 +1,17 @@
+{
+  "name": "reader-api-e2e",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "implicitDependencies": ["reader-api"],
+  "projectType": "application",
+  "targets": {
+    "e2e": {
+      "executor": "@nx/jest:jest",
+      "outputs": ["{workspaceRoot}/coverage/{e2eProjectRoot}"],
+      "options": {
+        "jestConfig": "apps/reader-api-e2e/jest.config.cts",
+        "passWithNoTests": true
+      },
+      "dependsOn": ["reader-api:build", "reader-api:serve"]
+    }
+  }
+}

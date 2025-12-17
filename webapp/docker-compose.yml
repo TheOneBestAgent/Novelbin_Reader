@@ -1,0 +1,66 @@
+version: '3.9'
+
+services:
+  traefik:
+    image: traefik:v3.1
+    command:
+      - '--providers.docker=true'
+      - '--entrypoints.web.address=:80'
+    ports:
+      - '8080:80'
+    volumes:
+      - '/var/run/docker.sock:/var/run/docker.sock:ro'
+
+  reader-api:
+    image: node:22
+    working_dir: /workspace/webapp
+    command: npm run dev:api
+    env_file: ./tools/env/.env.development
+    ports:
+      - '${API_PORT:-4000}:4000'
+    volumes:
+      - ./:/workspace
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.http.services.reader-api.loadbalancer.server.port=4000'
+      - 'traefik.http.routers.reader-api.rule=PathPrefix(`/api`)'
+
+  reader-ui:
+    image: node:22
+    working_dir: /workspace/webapp
+    command: npm run dev:ui -- --host=0.0.0.0 --port=${UI_PORT:-4173}
+    env_file: ./tools/env/.env.development
+    ports:
+      - '${UI_PORT:-4173}:4173'
+    volumes:
+      - ./:/workspace
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.http.services.reader-ui.loadbalancer.server.port=4173'
+      - 'traefik.http.routers.reader-ui.rule=PathPrefix(`/`)'
+
+  tts-worker:
+    image: node:22
+    working_dir: /workspace/webapp
+    command: npm run dev:worker
+    env_file: ./tools/env/.env.development
+    depends_on:
+      - redis
+    volumes:
+      - ./:/workspace
+
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+
+  redis:
+    image: redis:8.4
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+
+volumes:
+  mongo-data:
+  redis-data:

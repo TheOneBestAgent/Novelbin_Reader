@@ -1,0 +1,12 @@
+installation:
+  version: 6.0.0-alpha.18
+  installDate: 2025-12-17T15:29:54.207Z
+  lastUpdated: 2025-12-17T15:29:54.207Z
+modules:
+  - core
+  - bmm
+ides:
+  - codex
+  - kilo
+  - github-copilot
+  - cline
