@@ -4,7 +4,12 @@ import Redis from 'ioredis';
 import { performance } from 'node:perf_hooks';
 import { logger } from '../logger';
 import type { AppEnv } from '../config/env';
-import type { BookSearchResponse, BookSummary } from '@reader-suite/api-contracts';
+import type {
+  BookDetail,
+  BookSearchResponse,
+  BookSummary,
+  ChapterSummary,
+} from '@reader-suite/api-contracts';
 
 type HttpClient = Pick<AxiosInstance, 'get'>;
 type RedisClient = Pick<Redis, 'get' | 'set'>;
@@ -46,6 +51,7 @@ type ListingItem = {
 
 const MAX_LIMIT = 12;
 const RETRY_DELAYS = [200, 400, 600]; // Reduced to stay within 2s total
+const DETAIL_RETRY_DELAYS = [500, 1000, 2000];
 
 export class NovelbinService {
   private readonly http: HttpClient;
@@ -112,6 +118,24 @@ export class NovelbinService {
     });
     this.emitMetrics(params.correlationId, safeQuery, page, fresh.response.results.length, 'miss');
     return fresh;
+  }
+
+  async fetchBookDetail(params: { slug: string; correlationId: string }): Promise<BookDetail & { status: string | null; chaptersCount: number | null }> {
+    const { data: detailHtml } = await this.requestWithRetry<string>(
+      () => this.http.get(`/novel-book/${params.slug}`),
+      params.correlationId,
+      'detail'
+    );
+    return this.parseDetail(detailHtml, params.slug);
+  }
+
+  async fetchChapters(params: { slug: string; correlationId: string }): Promise<ChapterSummary[]> {
+    const { data } = await this.requestWithRetry<string>(
+      () => this.http.get(`/novel-book/${params.slug}`),
+      params.correlationId,
+      'chapters'
+    );
+    return this.parseChapters(data, params.slug);
   }
 
   private async fetchAndCache(cacheKey: string, params: Required<Omit<SearchParams, 'limit'>> & { limit: number }) {
@@ -258,9 +282,10 @@ export class NovelbinService {
   private async requestWithRetry<T>(
     fn: () => Promise<{ data: T }>,
     correlationId: string,
-    stage: 'search' | 'detail'
+    stage: 'search' | 'detail' | 'chapters'
   ): Promise<{ data: T }> {
-    for (let attempt = 0; attempt < RETRY_DELAYS.length; attempt++) {
+    const delays = stage === 'search' ? RETRY_DELAYS : DETAIL_RETRY_DELAYS;
+    for (let attempt = 0; attempt < delays.length; attempt++) {
       try {
         if (attempt > 0) {
           logger.warn('Retrying NovelBin request', { correlationId, stage, attempt });
@@ -272,10 +297,79 @@ export class NovelbinService {
           throw error;
         }
         logger.warn('NovelBin request failed, will retry', { correlationId, stage, attempt, error });
-        await this.sleep(RETRY_DELAYS[attempt]);
+        await this.sleep(delays[attempt]);
       }
     }
     throw new Error('Unexpected retry exhaustion');
+  }
+
+  private parseDetail(html: string, slug: string): BookDetail & { status: string | null; chaptersCount: number | null } {
+    const $ = load(html);
+    const listing: ListingItem = {
+      slug,
+      title: $('.desc h3.title').first().text().trim() || slug,
+      author: $('.author-content a').first().text().trim() || 'Unknown Author',
+      coverImage: $('.books img').attr('data-src') ?? $('.books img').attr('src') ?? '',
+      latestChapter: null,
+      sourceUrl: new URL(`/novel-book/${slug}`, this.config.NOVELBIN_BASE_URL).toString(),
+    };
+    const summary = this.buildSummary(listing, html);
+    const statusRow = $('ul.info li')
+      .filter((_, li) => $(li).find('h3').text().toLowerCase().includes('status'))
+      .first()
+      .find('.info-value')
+      .text()
+      .trim();
+    const chapterCount = Number(
+      $('ul.info li')
+        .filter((_, li) => $(li).find('h3').text().toLowerCase().includes('chapter'))
+        .find('.info-value span')
+        .first()
+        .text()
+        .replace(/[^\d]/g, '')
+    );
+    const lastUpdatedText = $('ul.info li')
+      .filter((_, li) => $(li).find('h3').text().toLowerCase().includes('updated'))
+      .find('.info-value')
+      .text()
+      .trim();
+    const lastUpdated = lastUpdatedText ? new Date(lastUpdatedText) : null;
+
+    return {
+      ...summary,
+      synopsis: summary.synopsis,
+      chapters: [],
+      canonicalSource: summary.sourceUrl,
+      status: statusRow || null,
+      chaptersCount: Number.isNaN(chapterCount) ? null : chapterCount,
+      lastSyncedAt: lastUpdated?.toISOString() ?? summary.lastSyncedAt,
+    };
+  }
+
+  private parseChapters(html: string, slug: string): ChapterSummary[] {
+    const $ = load(html);
+    const rows = $('.list-chapter ul li a');
+    const chapters: ChapterSummary[] = [];
+    rows.each((index, element) => {
+      const anchor = $(element);
+      const title = anchor.text().replace(/\s+/g, ' ').trim();
+      if (!title) {
+        return;
+      }
+      const href = anchor.attr('href');
+      const url = href ? new URL(href, this.config.NOVELBIN_BASE_URL).toString() : '';
+      const id = url.split('/').pop() ?? `${slug}-chapter-${index + 1}`;
+      const releaseText = anchor.parent().find('.chapter-time').text().trim();
+      chapters.push({
+        id,
+        title,
+        order: index + 1,
+        wordCount: 0,
+        releasedAt: releaseText ? new Date(releaseText).toISOString() : new Date().toISOString(),
+        url,
+      });
+    });
+    return chapters;
   }
 
   private async readCache(key: string): Promise<CacheEntry | null> {

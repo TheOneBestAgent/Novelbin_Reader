@@ -7,6 +7,7 @@ const envSchema = z.object({
   UI_PORT: z.coerce.number().default(4173),
   REDIS_URL: z.string().default('redis://localhost:6379'),
   MONGO_URI: z.string().default('mongodb://localhost:27017/reader_suite'),
+  MONGODB_URI: z.string().optional(),
   NOVELBIN_BASE_URL: z.string().url().default('https://novelbin.me'),
   NOVELBIN_USER_AGENT: z.string().default('ReaderSuiteBot/1.1 (+https://reader-suite.local)'),
   NOVELBIN_REQUEST_TIMEOUT_MS: z.coerce.number().default(4_500),
@@ -27,7 +28,12 @@ export const loadEnvConfig = (input: Record<string, unknown> = process.env): Env
   if (!parsed.success) {
     throw new Error(parsed.error.message);
   }
-  return parsed.data;
+  const mongoUri = parsed.data.MONGODB_URI ?? parsed.data.MONGO_URI;
+  return {
+    ...parsed.data,
+    MONGO_URI: mongoUri,
+    MONGODB_URI: mongoUri,
+  };
 };
 
 export const createLogger = (scope: string) =>

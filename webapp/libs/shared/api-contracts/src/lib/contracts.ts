@@ -40,11 +40,14 @@ export interface ChapterSummary {
   title: string;
   wordCount: number;
   releasedAt: string;
+  url?: string;
 }
 
 export interface BookDetail extends BookSummary {
   chapters: ChapterSummary[];
   canonicalSource: string;
+  status?: string | null;
+  chaptersCount?: number | null;
 }
 
 export interface NovelbinSearchRequest {

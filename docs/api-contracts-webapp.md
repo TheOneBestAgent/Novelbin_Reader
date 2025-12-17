@@ -225,18 +225,47 @@ Get detailed information about a specific book.
 - **200 OK:**
 ```json
 {
-  "id": "book_id",
-  "title": "string",
-  "url": "https://novelbin.com/novel/book_id",
-  "cover": "https://novelbin.com/cover_image.jpg",
-  "author": "string",
-  "description": "string",
-  "rating": 4.5,
-  "tags": ["tag1", "tag2"],
-  "status": "Ongoing|Completed",
-  "chaptersCount": 150,
-  "source": "novelbin",
-  "lastUpdated": "2025-12-15"
+  "success": true,
+  "data": {
+    "id": "hero-slug",
+    "slug": "hero-slug",
+    "title": "Hero Title",
+    "author": "Author Name",
+    "coverImage": "https://novelbin.me/media/hero.jpg",
+    "synopsis": "Curated summary...",
+    "tags": ["Adventure", "Fantasy"],
+    "rating": {
+      "score": 8.7,
+      "votes": 234,
+      "scale": 10
+    },
+    "latestChapter": {
+      "title": "Chapter 102",
+      "url": "https://novelbin.me/novel-book/hero-slug/chapter-102"
+    },
+    "sourceUrl": "https://novelbin.me/novel-book/hero-slug",
+    "lastSyncedAt": "2025-12-15T20:32:08.291Z",
+    "chapters": [
+      {
+        "id": "chapter-1",
+        "title": "Chapter 1",
+        "order": 1,
+        "wordCount": 3200,
+        "releasedAt": "2025-12-01T08:00:00Z",
+        "url": "https://novelbin.me/novel-book/hero-slug/chapter-1"
+      }
+    ],
+    "canonicalSource": "https://novelbin.me/novel-book/hero-slug",
+    "status": "Ongoing",
+    "chaptersCount": 156
+  },
+  "meta": {
+    "correlationId": "8f4f1d53-1efe-4f79-8cda-9aa3c448f0a1",
+    "ingestionStatus": "ready",
+    "cachedAt": "2025-12-15T20:31:00.000Z",
+    "expiresAt": "2025-12-15T20:46:00.000Z",
+    "isStale": false
+  }
 }
 ```
 
@@ -248,20 +277,31 @@ Get detailed information about a specific book.
 ```
 
 ### GET /:id/chapters
-Get chapter list for a book.
+Get chapter list for a book (first cached page, stale-while-revalidate).
 
 **Response:**
 - **200 OK:**
 ```json
-[
-  {
-    "id": "chapter_id",
-    "title": "Chapter 1: The Beginning",
-    "url": "https://novelbin.com/chapter/chapter_id",
-    "releaseDate": "2025-01-01",
-    "index": 0
+{
+  "success": true,
+  "data": {
+    "slug": "hero-slug",
+    "chapters": [
+      {
+        "id": "chapter_id",
+        "title": "Chapter 1: The Beginning",
+        "url": "https://novelbin.com/chapter/chapter_id",
+        "releasedAt": "2025-01-01T00:00:00Z",
+        "order": 1,
+        "wordCount": 0
+      }
+    ]
+  },
+  "meta": {
+    "ingestionStatus": "ready",
+    "correlationId": "8f4f1d53-1efe-4f79-8cda-9aa3c448f0a1"
   }
-]
+}
 ```
 
 ### GET /chapters/:chapterId

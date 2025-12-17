@@ -19,9 +19,54 @@ describe('books router', () => {
         },
       })),
     };
+    const ingestion = {
+      findBySlug: vi.fn(async () => ({
+        slug: 'hero-slug',
+        novelbinUrl: 'https://novelbin.test/hero-slug',
+        title: 'Hero Title',
+        author: 'Test Author',
+        coverImage: 'https://novelbin.test/img.jpg',
+        synopsis: 'Epic adventure',
+        tags: ['adventure'],
+        ratingScore: 8.7,
+        ratingVotes: 120,
+        ratingScale: 10,
+        chapters: [
+          {
+            chapterId: 'chapter-1',
+            title: 'Chapter 1',
+            url: 'https://novelbin.test/chapter-1',
+            order: 1,
+            wordCount: 3000,
+            releasedAt: new Date().toISOString(),
+          },
+        ],
+        ingestionStatus: 'ready',
+        ingestedAt: new Date(),
+        expiresAt: new Date(Date.now() + 5_000),
+        updatedAt: new Date(),
+        chaptersCount: 100,
+        status: 'Ongoing',
+      })),
+      findChapters: vi.fn(async () => ({
+        chapters: [
+          {
+            chapterId: 'chapter-1',
+            title: 'Chapter 1',
+            url: 'https://novelbin.test/chapter-1',
+            order: 1,
+            wordCount: 3000,
+            releasedAt: new Date().toISOString(),
+          },
+        ],
+        ingestionStatus: 'ready',
+        expiresAt: new Date(Date.now() + 3_000),
+      })),
+      enqueue: vi.fn(async () => undefined),
+    };
     const app = express();
-    app.use('/books', buildBooksRouter(service as any));
-    return { app, service };
+    app.use('/books', buildBooksRouter(service as any, ingestion as any));
+    return { app, service, ingestion };
   };
 
   it('validates the incoming query', async () => {
@@ -42,5 +87,20 @@ describe('books router', () => {
     expect(service.search).toHaveBeenCalledWith(
       expect.objectContaining({ query: 'Hero', page: 1, limit: 1 })
     );
+  });
+
+  it('returns cached book detail when ingestion exists', async () => {
+    const { app } = buildApp();
+    const res = await request(app).get('/books/hero-slug');
+    expect(res.status).toBe(200);
+    expect(res.body.data.slug).toBe('hero-slug');
+    expect(res.body.meta.ingestionStatus).toBe('ready');
+  });
+
+  it('returns chapter listing payload', async () => {
+    const { app } = buildApp();
+    const res = await request(app).get('/books/hero-slug/chapters');
+    expect(res.status).toBe(200);
+    expect(res.body.data.chapters).toHaveLength(1);
   });
 });

@@ -7,7 +7,9 @@ import rateLimit from 'express-rate-limit';
 import mongoose from 'mongoose';
 import { env } from './config/env';
 import { logger } from './logger';
+import Redis from 'ioredis';
 import { NovelbinService } from './services/novelbin.service';
+import { BookIngestionService } from './services/book-ingestion.service';
 import { TtsQueue } from './services/tts-queue';
 import { authenticate, userRateLimit } from './middleware/auth.middleware';
 import { authRouter } from './routes/auth.router';
@@ -16,7 +18,9 @@ import { buildHealthRouter } from './routes/health.router';
 import { buildTtsRouter } from './routes/tts.router';
 
 // Initialize services
-const novelbinService = new NovelbinService(env);
+const redis = new Redis(env.REDIS_URL);
+const novelbinService = new NovelbinService(env, { redis });
+const ingestionService = new BookIngestionService(env, { redis, novelbin: novelbinService });
 const queue = new TtsQueue(env);
 
 // Connect to MongoDB
@@ -50,7 +54,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/health', buildHealthRouter(env));
 
 // Protected routes
-app.use('/api/books', authenticate, userRateLimit(), buildBooksRouter(novelbinService));
+app.use('/api/books', authenticate, userRateLimit(), buildBooksRouter(novelbinService, ingestionService));
 app.use('/api/tts', authenticate, userRateLimit(), buildTtsRouter(queue));
 
 // Start server
@@ -82,12 +86,14 @@ process.on('unhandledRejection', (reason, promise) => {
 process.on('SIGTERM', async () => {
   logger.info('SIGTERM received, shutting down gracefully');
   await mongoose.connection.close();
+  await redis.quit();
   process.exit(0);
 });
 
 process.on('SIGINT', async () => {
   logger.info('SIGINT received, shutting down gracefully');
   await mongoose.connection.close();
+  await redis.quit();
   process.exit(0);
 });
 

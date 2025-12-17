@@ -64,6 +64,12 @@ const DETAIL_HTML = `
 <div class="l-chapter">
   <a class="chapter-title" href="/novel-book/hero-slug/chapter-102">Chapter 102</a>
 </div>
+<div class="list-chapter">
+  <ul>
+    <li><a href="/novel-book/hero-slug/chapter-1"><span class="chapter-time">2024-01-01</span>Chapter 1</a></li>
+    <li><a href="/novel-book/hero-slug/chapter-2"><span class="chapter-time">2024-01-02</span>Chapter 2</a></li>
+  </ul>
+</div>
 `;
 
 const buildHttpMock = (...responses: string[]) => {
@@ -132,12 +138,35 @@ describe('NovelbinService', () => {
       expiresAt: new Date(Date.now() - 5).toISOString(),
       revalidateAfter: new Date(Date.now() + 30).toISOString(),
     };
-    redis.store.set('novelbin:search:1:1:hero', JSON.stringify(entry));
+    redis.store.set('novelbin:search:1:1:Hero', JSON.stringify(entry));
 
     const result = await service.search({ query: 'Hero', correlationId: 'cid-4', limit: 1 });
     expect(result.cacheState.status).toBe('stale');
 
     await new Promise((resolve) => setTimeout(resolve, 25));
     expect(http.get).toHaveBeenCalledTimes(2);
+  });
+
+  it('parses book detail metadata with status and chapters count', async () => {
+    const redis = new MockRedis();
+    const http = buildHttpMock(DETAIL_HTML);
+    const service = new NovelbinService(baseEnv, { http: http as any, redis: redis as any });
+
+    const detail = await service.fetchBookDetail({ slug: 'hero-slug', correlationId: 'cid-detail' });
+
+    expect(detail.slug).toBe('hero-slug');
+    expect(detail.status).toBeDefined();
+    expect(detail.canonicalSource).toContain('hero-slug');
+  });
+
+  it('parses chapter listings from detail page', async () => {
+    const redis = new MockRedis();
+    const http = buildHttpMock(DETAIL_HTML);
+    const service = new NovelbinService(baseEnv, { http: http as any, redis: redis as any });
+
+    const chapters = await service.fetchChapters({ slug: 'hero-slug', correlationId: 'cid-chapters' });
+
+    expect(chapters.length).toBeGreaterThan(0);
+    expect(chapters[0].title).toContain('Chapter');
   });
 });

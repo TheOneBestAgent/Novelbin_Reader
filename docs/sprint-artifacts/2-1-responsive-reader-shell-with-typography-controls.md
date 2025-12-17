@@ -19,12 +19,12 @@ so that I can read comfortably on any device.
 ## Tasks / Subtasks
 
 - [ ] **Layout + routing (AC 1)**  
-  - [ ] Create `apps/reader-ui/src/features/reader/shell` route with TanStack Router, loading chapter data from TanStack Query based on route params (`/reader/:bookSlug/:chapterId`).  
+  - [ ] Create `apps/reader-ui/src/features/reader/shell/ReaderShell.tsx` route with TanStack Router, loading chapter data from TanStack Query based on route params (`/reader/:bookSlug/:chapterId`).  
   - [ ] Implement responsive layout (content column, utility bar) using Tailwind 4 tokens and CSS grid/flex patterns described in `docs/architecture-webapp.md`. Include mobile bottom nav + desktop left rail placeholders for future IPA/TTS components.  
   - [ ] Add skeleton loaders + empty/error states aligned with design spec.
 - [ ] **Typography controls + state (AC 2)**  
-  - [ ] Build control panel component (font size slider, line-height stepper, theme toggle, spacing toggle) using Headless UI for accessibility.  
-  - [ ] Manage state with a dedicated Zustand store (e.g., `useReaderSettingsStore`) that syncs to localStorage and emits events for analytics.  
+  - [ ] Build TypographyControls component with Headless UI sliders and buttons for fontSize, lineHeight, theme, spacing.  
+  - [ ] Manage state with `useReaderSettingsStore` Zustand store that syncs to localStorage and emits events for analytics.  
   - [ ] Prepare hooks to read/write preferences from API endpoints (stub for now) so future stories can persist server-side.  
   - [ ] Ensure CSS variables update in real time, with min/max boundaries defined in PRD.
 - [ ] **Chapter rendering integration (AC 3)**  
@@ -41,18 +41,25 @@ so that I can read comfortably on any device.
   - [ ] Instrument analytics/logging events for control usage (matching Story 1.1’s telemetry format) and ensure correlationId propagation when fetching chapters.  
   - [ ] Update documentation for QA runbooks and add any necessary test fixtures.
 
+## Latest Technical Information
+
+- Tailwind 4 introduces CSS variable-powered theming; leverage this instead of manual color definitions.  
+- TanStack Router 1.141+ supports route loaders + lazy components—use loaders for chapter data and `defer` for streaming states when ready.  
+- Zustand persist middleware now supports versioning; set `version` to handle future schema changes for typography settings.  
+- Headless UI recently updated focus management—upgrade to latest minor if needed to ensure accessible dialogs/menus.  
+- `@axe-core/playwright` can automate accessibility checks; include it in the e2e suite.
+
 ## Developer Context
 
-- **Purpose:** This story kicks off Epic 2 (Immersive Reading Experience) by establishing the shared reader shell and typography personalization. It depends on Epic 1’s ingestion work (Stories 1.2 and 1.3) supplying chapter data and reliability.  
-- **Users:** Readers on mobile/desktop; future features (bookmarks, resume, IPA/TTS) build on this layout.  
+- **Purpose:** This story kicks off Epic 2 (Immersive Reading Experience) by establishing the shared reader shell and typography personalization for readers on mobile/desktop; future features (bookmarks, resume, IPA/TTS) build on this layout. It depends on Epic 1’s ingestion work (Stories 1.2 and 1.3) supplying chapter data and reliability.  
 - **Operational Considerations:** Align with architecture’s Nx structure, ensure UI state and API interactions follow the project’s response envelope conventions, and keep instrumentation ready for ops dashboards.  
 - **Interfaces:** Chapter content from `/api/chapters/:id`, upcoming preference endpoints, and future sockets for live sync (Epic 6).  
-- **Constraints:** Must use mandated stack—React 18, Vite, Tailwind 4, TanStack Query/Router, Zustand, Headless UI—per `docs/architecture.md`. Avoid bespoke CSS frameworks or ad hoc state solutions.
+- **Constraints:** Must use mandated stack—React 18, Vite, Tailwind 4, TanStack Query/Router, Zustand, Headless UI—per `docs/architecture.md`. Avoid bespoke CSS frameworks or ad hoc state solutions. Validate route params (bookSlug, chapterId) client-side to prevent XSS or injection.
 
 ## Technical Requirements
 
 - React route should live under `apps/reader-ui/src/features/reader`, leveraging TanStack Router loader to fetch chapter metadata.  
-- Responsive breakpoints must reflect PRD (mobile <640 px, tablet 641–1024 px, desktop >1025 px). Use Tailwind theme tokens defined in architecture doc (Aurora palette, contrast tokens).  
+- Responsive breakpoints must reflect PRD (mobile <640px, tablet 641-1024px, desktop >1025px). Use Tailwind theme tokens defined in architecture doc (Aurora palette, contrast tokens).  
 - Typography store: track `fontSize`, `lineHeight`, `theme`, `spacing`, `serifToggle` (if needed). Provide actions `setFontSize`, `incrementFontSize`, `setTheme`, etc., and persist via `persist` middleware to localStorage.  
 - Controls: maintain ARIA attributes, `aria-valuenow/min/max`, descriptions referencing WAI-ARIA recommendations. Include keyboard shortcuts (e.g., `Ctrl+=`, `Ctrl+-`).  
 - Chapter display: wrap sanitized HTML in a component using `dangerouslySetInnerHTML` with trusted data; ensure container handles overflow, supports scroll restoration, and exposes anchors for quick navigation. Keep `data-correlation-id` attribute for telemetry.  
@@ -100,21 +107,8 @@ so that I can read comfortably on any device.
 
 ## Previous Story Intelligence
 
-- Story 1.1 (search) introduced telemetry, caching patterns, and responsive cards—reuse its analytics conventions + design tokens.  
-- Story 1.2/1.3 deliver book metadata + chapter content; this story consumes their APIs. Ensure fallback behavior matches their error messaging to avoid confusion.  
-- Story 1.0 established Nx workspace tooling—adhere to generated lint/test targets and dependency graph constraints.
-
-## Git Intelligence Summary
-
-- Git history unavailable in current workspace. Follow documented conventions for commit messages and ensure Nx graph targets (build/test/lint) are updated when adding new libs/components.
-
-## Latest Technical Information
-
-- Tailwind 4 introduces CSS variable-powered theming; leverage this instead of manual color definitions.  
-- TanStack Router 1.141+ supports route loaders + lazy components—use loaders for chapter data and `defer` for streaming states when ready.  
-- Zustand persist middleware now supports versioning; set `version` to handle future schema changes for typography settings.  
-- Headless UI recently updated focus management—upgrade to latest minor if needed to ensure accessible dialogs/menus.  
-- `@axe-core/playwright` can automate accessibility checks; include it in the e2e suite.
+- Stories 1.1, 1.2, and 1.3 established telemetry, caching, retry, logging, and API patterns—reuse their TanStack Query caching, correlationId propagation, and error messaging for consistency.  
+- Document any new learnings discovered during implementation so future stories (Epic 2 reader shell, Epic 3 library) inherit the guardrails.
 
 ## Project Context Reference
 

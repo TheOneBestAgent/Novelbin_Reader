@@ -101,7 +101,7 @@ webapp/
 
 ### Fetching NovelBin Metadata
 
-The `NovelbinService` (`apps/reader-api/src/services/novelbin.service.ts`) currently wraps a placeholder GET request and returns curated sample data using `buildFeaturedResponse(query)`. Replace the mocked portion with real HTML parsing when NovelBin credentials become available.
+`NovelbinService` (`apps/reader-api/src/services/novelbin.service.ts`) now performs real HTTP scraping with Cheerio selectors, caches search payloads in Redis, and exposes helpers `fetchBookDetail` / `fetchChapters` that feed the ingestion pipeline. Book metadata + the first page of chapters are persisted via `BookIngestionModel` and refreshed through BullMQ (`BookIngestionService`). Re-scrapes respect SWR TTLs defined by `NOVELBIN_CACHE_TTL_MS` / `NOVELBIN_CACHE_SWR_MS`. Update `.env.*` with the correct `REDIS_URL` / NovelBin tuning when running locally.
 
 ### Enqueueing TTS Jobs
 
@@ -136,8 +136,6 @@ Health telemetry surfaces via `GET /api/health`, which reports initialized servi
 
 ## 10. Next Steps
 
-- Swap mocked NovelBin responses with real scraping/parsing pipeline.
-- Connect MongoDB models for story + chapter persistence.
 - Harden authentication once JWT/IAM specs are finalized.
 - Expand BullMQ worker to integrate actual Edge TTS + IPA overlay once available.
 

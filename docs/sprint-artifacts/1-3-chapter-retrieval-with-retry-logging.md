@@ -23,15 +23,15 @@ so that I can continue reading while admins see any failures.
   - [ ] Replace legacy in-memory chapter handling in `webapp/backend/src/services/NovelBinService.js` with persistence via repositories under `apps/reader-api/src/modules/chapters`.  
   - [ ] Ensure HTML is sanitized (DOMPurify or server-side sanitization) and plain text is stored for search/accessibility routines.
 - [ ] **Retry/backoff orchestration (AC 2, 3)**  
-  - [ ] Extend `fetchWithRetries` (or introduce a reusable helper) that accepts per-endpoint retry policies, logs each attempt with correlationId, and emits metrics events after each failure/success.  
-  - [ ] Create a BullMQ queue (`chapters.fetchContent`) with concurrency 1–2 backed by Redis so chapter fetches don’t bombard NovelBin; record attempt history on the chapter document.  
+  - [ ] Implement `fetchWithRetries` helper in `libs/shared/utils` with exponential backoff (500ms base, 3 attempts), logging per attempt with correlationId, and metrics emission after each failure/success.  
+  - [ ] Create BullMQ queue (`chapters.fetchContent`) with concurrency 1–2 backed by Redis; record attempt history on the chapter document.  
   - [ ] Wire ops notifications (placeholder event emitter today, future integration with ops console) whenever retries exhaust or error thresholds exceed.
 - [ ] **API + contract updates (AC 1, 3)**  
   - [ ] Update `/api/books/:slug/chapters/:chapterId` (new Nx modules) and the legacy `webapp/backend/src/routes/books.js` for backward compatibility to read from Mongo/Redis caches first, fall back to queue-triggered fetch, and respond consistently.  
   - [ ] Document the chapter response schema in `docs/api-contracts-webapp.md` and mirror the DTO in `libs/shared/api-contracts`.  
   - [ ] Ensure responses always include `meta.ingestionStatus`, TTL hints, and correlation IDs.
 - [ ] **Caching & SWR (AC 4)**  
-  - [ ] Add Redis helpers for chapter-level caching (key pattern `chapters:{chapterId}`) with TTL + stale indicators, integrated with the queue to refresh entries.  
+  - [ ] Add Redis helpers for chapter-level caching with keys like `chapters:{chapterId}` and TTL 1800s default, integrated with the queue to refresh entries.  
   - [ ] Provide invalidation hooks when a chapter changes upstream (e.g., `lastUpdated` mismatch).  
   - [ ] Expose configuration via env vars (`CHAPTER_CACHE_TTL`, `CHAPTER_FETCH_CONCURRENCY`) documented in `docs/development-guide-webapp.md`.
 - [ ] **Observability + testing (AC 2, 3, 5)**  
@@ -40,13 +40,23 @@ so that I can continue reading while admins see any failures.
   - [ ] Update Playwright flows: search (Story 1.1) → open book (Story 1.2) → open chapter, verifying content render, failure fallback, and admin alerting simulation.  
   - [ ] Document runbooks in `docs/development-guide-webapp.md` for operators diagnosing ingestion stalls.
 
+## Latest Technical Information
+
+- **node-fetch 3.x** is ESM-only; if legacy CommonJS files must call it, use dynamic `import()` and avoid `require`.  
+- **BullMQ** concurrency defaults changed recently; explicitly set concurrency and backoff per queue to avoid unintentional parallelism overloading NovelBin.  
+- **Redis 8.4** enables RESP3/ACL features—confirm Compose config matches connection string expectations before enabling TLS or ACL authentication.  
+- **DOMPurify** (or `sanitize-html`) dependency may be needed server-side; vet its SSR compatibility and add tests for sanitized output.  
+- Keep `Cheerio` selectors documented so monitoring can detect DOM drift quickly.
+
 ## Developer Context
 
-- **Business need:** This story fulfils Epic 1’s promise that readers never have to copy NovelBin HTML; chapters are served reliably with observability hooks for admins (see `docs/epics.md`). It builds directly on Story 1.2’s metadata ingestion and is a prerequisite for reader experience/Nx features in Epic 2.  
+- **Business need:** This story fulfils Epic 1’s promise that readers never have to copy NovelBin HTML; chapters are served reliably with observability hooks for admins (see `docs/epics.md`). It builds directly on Stories 1.1 and 1.2’s caching, retry, logging, and ops patterns—reuse their Redis TTL (900s), correlationId propagation, BullMQ queues, and NovelBinService extensions for consistency.  
 - **Dependencies:** Requires Story 1.2’s persisted book metadata + chapter listings. Must reuse the same caching, logging, and queue primitives so operations stay uniform.  
 - **Consumers:** Reader UI, bookmarking/progress engines, and upcoming IPA/TTS features rely on consistent chapter content. Ops console depends on the retry/alert signals defined here.  
 - **Operational expectations:** Enforce NovelBin politeness (rate limits, concurrency) while ensuring Docker deployments expose health endpoints/metrics (per architecture + PRD).  
-- **Constraints:** Brownfield Express code still exists under `webapp/backend` but architecture mandates Nx adoption; implement within `apps/reader-api` while keeping compatibility, and never reinvent previously defined libraries or response envelopes.
+- **Constraints:** Brownfield Express code still exists under `webapp/backend` but architecture mandates Nx adoption; implement within `apps/reader-api` while keeping compatibility, and never reinvent previously defined libraries or response envelopes. Migration steps: Copy NovelBinService chapter logic to `apps/reader-api/src/services/novelbin.service.ts`, update selectors and imports to use ESM node-fetch, and deprecate legacy files with TODOs pointing to Nx equivalents.  
+- **Security:** Sanitize HTML to remove scripts/styles, enforce allowed tag whitelist, and create plaintext version for search/accessibility. Validate chapter IDs to prevent SSRF, ensure JWT middleware guards authenticated routes when required, and maintain structured logging with correlation IDs. Enforce rate-limiting chapter fetch requests per user/IP to avoid abuse.  
+- **Ops integration:** Emit ingestion metrics + status events consumed by the future `ops console` module noted in `docs/architecture.md`. Use WebSocket channels like `chapters.status.v1` for real-time alerts on retry exhaustion.
 
 ## Technical Requirements
 
@@ -109,21 +119,8 @@ so that I can continue reading while admins see any failures.
 
 ## Previous Story Intelligence
 
-- Story 1.2 established persisted book metadata, chapter index caching, shared retry/backoff utilities, and ops alerting patterns. Reuse its Redis, BullMQ, and logging conventions rather than re-creating new helpers.  
-- Story 1.1 introduced correlation IDs, caching TTL semantics, and UX error messaging for NovelBin failures; apply identical telemetry + UI copy to maintain consistency.  
+- Stories 1.1 and 1.2 established NovelBin search, metadata ingestion, caching, retry, logging, and ops patterns—reuse their Redis TTL (900s), correlationId propagation, BullMQ queues, and NovelBinService extensions for consistency.  
 - Document any new learnings discovered during implementation so future stories (Epic 2 reader shell, Epic 3 library) inherit the guardrails.
-
-## Git Intelligence Summary
-
-- No Git history is available at repo root (no `.git` directory). Follow existing documented conventions for commit structure and ensure the Nx workspace eventually initializes Git before merging these changes.
-
-## Latest Technical Information
-
-- **node-fetch 3.x** is ESM-only; if legacy CommonJS files must call it, use dynamic `import()` and avoid `require`.  
-- **BullMQ** concurrency defaults changed recently; explicitly set concurrency and backoff per queue to avoid unintentional parallelism overloading NovelBin.  
-- **Redis 8.4** enables RESP3/ACL features—confirm Compose config matches connection string expectations before enabling TLS or ACL authentication.  
-- **DOMPurify** (or `sanitize-html`) dependency may be needed server-side; vet its SSR compatibility and add tests for sanitized output.  
-- Keep `Cheerio` selectors documented so monitoring can detect DOM drift quickly.
 
 ## Project Context Reference
 

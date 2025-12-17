@@ -43,25 +43,25 @@ story_location: {project-root}/docs/sprint-artifacts
 development_status:
   epic-1: in-progress
   1-0-initialize-project-from-nx-starter-template: in-progress
-  1-1-search-novelbin-by-keyword-with-metadata: review
-  1-2-fetch-full-book-details-without-manual-scraping: ready-for-dev
+  1-1-search-novelbin-by-keyword-with-metadata: done
+  1-2-fetch-full-book-details-without-manual-scraping: review
   1-3-chapter-retrieval-with-retry-logging: ready-for-dev
   epic-1-retrospective: optional
 
   epic-2: backlog
   2-1-responsive-reader-shell-with-typography-controls: ready-for-dev
-  2-2-bookmark-creation-and-management: backlog
-  2-3-resume-reading-across-devices: backlog
+  2-2-bookmark-creation-and-management: ready-for-dev
+  2-3-resume-reading-across-devices: ready-for-dev
   epic-2-retrospective: optional
 
-  epic-3: backlog
-  3-1-save-books-to-personal-library: backlog
-  3-2-manage-library-entries-and-notes: backlog
-  3-3-persist-tts-ipa-preferences-and-export-data: backlog
+  epic-3: in-progress
+  3-1-save-books-to-personal-library: ready-for-dev
+  3-2-manage-library-entries-and-notes: ready-for-dev
+  3-3-persist-tts-ipa-preferences-and-export-data: ready-for-dev
   epic-3-retrospective: optional
 
-  epic-4: backlog
-  4-1-play-pause-tts-for-any-chapter-segment: backlog
+  epic-4: in-progress
+  4-1-play-pause-tts-for-any-chapter-segment: ready-for-dev
   4-2-voice-pitch-and-speed-controls: backlog
   4-3-tts-status-feedback-and-admin-voice-catalog: backlog
   epic-4-retrospective: optional
